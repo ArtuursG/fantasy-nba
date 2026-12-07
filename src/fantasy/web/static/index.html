@@ -4,52 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fantasy Daily</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d4471b'/%3E%3Cpath d='M1 16h30M16 1v30M5 5c6 5 6 17 0 22M27 5c-6 5-6 17 0 22' stroke='%2316130e' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
-  <link rel="preload" href="/static/fonts/big-shoulders-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/static/fonts/plex-condensed-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23f4f6f5'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%231f55c6' stroke-width='4.5'/%3E%3C/svg%3E">
+  <link rel="preload" href="/static/fonts/atkinson-next-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script>try { var t = localStorage.getItem("fantasy-daily:theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
-  <meta name="theme-color" content="#16130e">
+  <meta name="theme-color" content="#f4f6f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1e2a26" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fantasy">
 </head>
 <body>
-  <header class="masthead">
-    <div class="dateline"><span class="brand">Fantasy Daily</span><span><span id="dateline"></span> <span id="freshness" class="freshness"></span></span></div>
-    <h1 id="league-name">Fantasy Daily</h1>
-    <p id="subtitle" class="subline">No snapshot yet</p>
-  </header>
-
-  <div class="bar">
-    <div class="bar-inner">
-      <nav id="tabs" class="tabs" role="tablist" aria-label="Sections"></nav>
-      <div class="actions">
-        <div class="finder">
-          <input id="player-search" type="search" placeholder="Find a player" autocomplete="off" aria-label="Find a player" aria-controls="player-results">
-          <ul id="player-results" class="finder-results" role="listbox" hidden></ul>
-        </div>
-        <button id="refresh" type="button">Refresh</button>
-        <button id="copy" type="button" class="primary" disabled title="Copies the manager brief; then paste the question shown in the Report tab">COPY FOR CHATGPT</button>
-        <button id="download" type="button" disabled title="Save the full report as a file">Download .md</button>
-        <label class="toggle"><input id="compact" type="checkbox"> Compact</label>
-        <button id="theme" type="button" title="Light, dark or follow the device">Auto</button>
+  <header class="top">
+    <div class="top-inner">
+      <div class="who">
+        <p class="league"><span id="league-name">Fantasy Daily</span> <span id="freshness" class="freshness"></span></p>
+        <h1 id="subtitle">No snapshot yet</h1>
+      </div>
+      <div class="top-actions">
+        <button id="copy" type="button" class="primary" disabled title="Copies the manager brief; the question to paste after it is in the Report tab"><span class="wide-only">Copy for </span>ChatGPT</button>
+        <details class="menu" id="menu">
+          <summary aria-label="More actions"><span class="menu-icon" aria-hidden="true"></span><span class="menu-word">More</span></summary>
+          <div class="menu-body">
+            <div class="finder">
+              <input id="player-search" type="search" placeholder="Find a player" autocomplete="off" aria-label="Find a player" aria-controls="player-results">
+              <ul id="player-results" class="finder-results" role="listbox" hidden></ul>
+            </div>
+            <button id="refresh" type="button">Refresh from ESPN</button>
+            <button id="download" type="button" disabled title="Save the full report as a file">Download the report</button>
+            <label class="toggle"><input id="compact" type="checkbox"> Shorter report, without other rosters</label>
+            <button id="theme" type="button" title="Light, dark or follow the device">Theme: auto</button>
+          </div>
+        </details>
       </div>
     </div>
-  </div>
+    <nav id="tabs" class="tabs" role="tablist" aria-label="Sections"></nav>
+  </header>
 
   <div id="status" class="status" role="status" aria-live="polite"></div>
   <div id="demo-banner" class="banner" hidden>Invented league, not your ESPN league.</div>
 
   <main id="app">
     <section class="empty-state">
-      <p>Press <strong>Refresh</strong> to read your league from ESPN and save today's snapshot.
-        Then press <strong>COPY FOR CHATGPT</strong> and paste it into ChatGPT.</p>
+      <p>Refresh reads your league from ESPN and saves today's snapshot. Then Copy for ChatGPT puts the brief on the clipboard to paste into ChatGPT.</p>
     </section>
   </main>
 
-  <footer class="colophon">Read from ESPN's fantasy API with your own cookies. Snapshots stay in the data folder on this computer.</footer>
+  <footer class="colophon">Data from ESPN's fantasy API, read with your own login.</footer>
 
   <script src="/static/app.js"></script>
 </body>

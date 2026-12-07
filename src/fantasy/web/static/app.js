@@ -150,42 +150,42 @@ function minutes(list) {
   return list && list.length ? list.map((m) => m.toFixed(0)).join(" ") : "-";
 }
 
-function renderScoreboard(v) {
+// The coach's board: nine categories, three by three, O for me and X for
+// the opponent, as they are projected to end the week. A sure call is a
+// heavy mark, a lean a faint one, a toss-up an empty square.
+const MARK_O = "M52 12 C74 12 89 29 88 51 C87 73 70 89 49 88 C27 87 12 71 13 49 C14 28 30 13 55 14";
+const MARK_X = "M17 15 C40 38 62 61 85 86 M84 16 C61 38 39 61 15 86";
+
+function boardCell(p, current) {
+  const fmt = (x) => (x === null || x === undefined ? "-" : p.cat.endsWith("%") ? pct(x) : num(x, 0));
+  const side = p.p_win >= 0.55 ? "me" : p.p_win <= 0.45 ? "opp" : "even";
+  const sure = p.p_win >= 0.7 || p.p_win <= 0.3;
+  const cls = side === "even" ? "cell even" : `cell ${side} ${sure ? "sure" : "lean"}`;
+  const so = current && current.me !== null && current.me !== undefined ? ` So far ${fmt(current.me)} to ${fmt(current.opp)}.` : "";
+  const label = `${p.cat}: you win it ${percent(p.p_win)} of the time. Projected ${fmt(p.me)} to ${fmt(p.opp)}.${so}`;
+  const mark = side === "even" ? null : (() => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", side === "me" ? MARK_O : MARK_X);
+    svg.append(path);
+    return svg;
+  })();
+  return h("div", { class: cls, role: "img", "aria-label": label, title: label },
+    h("span", { class: "cell-cat" }, p.cat),
+    mark,
+    h("span", { class: "cell-p" }, h("b", {}, percent(p.p_win))));
+}
+
+function renderBoard(v) {
   const mu = v.matchup;
-  if (!mu) return card("Matchup", true, h("p", { class: "muted" }, "No current matchup (off week, or your team was not found)."));
-  const score = mu.score_now;
-  const fmt = (cat, x) => (x === null || x === undefined ? "-" : cat.endsWith("%") ? pct(x) : num(x, 0));
+  if (!mu) return null;
   const current = Object.fromEntries(mu.current.map((c) => [c.cat, c]));
-  const daysLeft = v.schedule.days.length;
-  const g = mu.games;
-  const cells = mu.projected.map((p) => {
-    const c = current[p.cat] || {};
-    const call = p.call === "Likely win" ? "win" : p.call === "Likely loss" ? "loss" : "swing";
-    return h("div", { class: "sb-cat " + call, title: `${p.call}. Projected ${fmt(p.cat, p.me)} vs ${fmt(p.cat, p.opp)}` },
-      h("div", { class: "sb-cat-name" }, p.cat),
-      h("div", { class: "sb-cat-now" },
-        h("span", { class: c.leader === "me" ? "lead" : null }, fmt(p.cat, c.me)),
-        h("span", { class: c.leader === "opp" ? "lead" : null }, fmt(p.cat, c.opp))),
-      h("div", { class: "sb-cat-p" }, h("span", { class: "bar-track" }, h("span", { class: "bar-fill", style: `width:${Math.round(p.p_win * 100)}%` })), percent(p.p_win))
-    );
-  });
-  return h("section", { class: "scoreboard", "aria-label": "Current matchup" },
-    h("div", { class: "sb-head" },
-      h("span", {}, `Matchup ${mu.period} · ${mu.dates[0]} – ${mu.dates[1]}`),
-      h("span", { class: "live" }, daysLeft ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "Final day")),
-    h("div", { class: "sb-main" },
-      h("div", { class: "sb-team" }, mu.me.name, h("small", {}, "You")),
-      h("div", { class: "sb-score", "aria-label": `${score.wins} wins, ${score.losses} losses, ${score.ties} ties` },
-        String(score.wins), h("span", { class: "sep" }, "–"), String(score.losses), h("span", { class: "sep" }, "–"), h("span", { class: "tie" }, String(score.ties))),
-      h("div", { class: "sb-team opp" }, mu.opp.name, h("small", {}, "Opponent"))),
-    h("div", { class: "sb-facts" },
-      h("span", {}, "Projected ", h("b", {}, mu.projected_record)),
-      h("span", {}, "Win chance ", h("b", {}, percent(mu.outlook.p_win_matchup))),
-      h("span", {}, "Expected ", h("b", {}, `${mu.outlook.expected_wins.toFixed(1)} of ${mu.outlook.categories}`), " cats"),
-      h("span", {}, "Games ", h("b", {}, `${num(g.me.expected_total)} vs ${num(g.opp.expected_total)}`), ` expected (${g.me.played} and ${g.opp.played} played)`)),
-    h("div", { class: "sb-cats" }, cells),
-    h("div", { class: "sb-legend" }, "Each column: you, then the opponent, so far this week. The bar is your chance to win the category by the end of the week.")
-  );
+  return h("figure", { class: "board" },
+    h("div", { class: "board-grid" }, mu.projected.map((p) => boardCell(p, current[p.cat]))),
+    h("figcaption", { class: "board-key" },
+      h("span", { class: "k-me" }, "O"), " is you, ", h("span", { class: "k-opp" }, "X"), ` is ${mu.opp.name}. A faint mark is a lean, an empty square a toss-up; the number is your chance to win the category.`));
 }
 
 function renderMatchup(v) {
@@ -193,30 +193,29 @@ function renderMatchup(v) {
   if (!mu) return null;
   const fmt = (cat, x) => (cat.endsWith("%") ? pct(x) : num(x, 0));
   const current = Object.fromEntries(mu.current.map((c) => [c.cat, c]));
+  const started = mu.current.some((c) => c.me || c.opp);
   const rows = mu.projected.map((p) => {
     const c = current[p.cat] || {};
     const callCls = CALL_CLASS[p.call] || "warn";
+    const now = started ? [
+      { node: fmt(p.cat, c.me), cls: c.leader === "me" ? "good" : "" },
+      { node: fmt(p.cat, c.opp), cls: c.leader === "opp" ? "bad" : "" },
+    ] : [];
     return {
       cells: [
         { node: p.cat, cls: "strong" },
-        { node: fmt(p.cat, c.me), cls: c.leader === "me" ? "good" : "" },
-        { node: fmt(p.cat, c.opp), cls: c.leader === "opp" ? "bad" : "" },
+        ...now,
         fmt(p.cat, p.me),
         fmt(p.cat, p.opp),
-        { node: [percent(p.p_win), probBar(p.p_win, callCls)] },
-        { node: p.call, cls: callCls },
+        { node: [percent(p.p_win), probBar(p.p_win, callCls)], title: p.call },
       ],
     };
   });
+  const heads = started ? ["Cat", "You so far", "Them so far", "You, projected", "Them, projected", "Your chance"] : ["Cat", "You, projected", "Them, projected", "Your chance"];
   return card(
-    `This week vs ${mu.opp.name}`,
+    `This week against ${mu.opp.name}`,
     false,
-    h("div", { class: "chips" },
-      mu.likely_wins.map((c) => tag("Win " + c, "good")),
-      mu.swing.map((c) => tag("Swing " + c, "warn")),
-      mu.likely_losses.map((c) => tag("Loss " + c, "bad"))
-    ),
-    table(["Cat", "Me now", "Opp now", "Me proj", "Opp proj", "Win %", "Call"], rows),
+    table(heads, rows),
     mu.attempts_estimated ? h("p", { class: "note" }, "FGA/FTA so far are estimated from lineups (ESPN's matchup data has only the percentages).") : null
   );
 }
@@ -236,7 +235,7 @@ function renderRecap(v) {
     cells: [
       { node: c.cat, cls: "strong" }, fmt(c.cat, c.me), fmt(c.cat, c.opp),
       { node: margin(c), cls: c.margin > 0 ? "good" : c.margin < 0 ? "bad" : "" },
-      { node: [c.result, c.close ? tag("close", "warn") : null], cls: c.result === "WIN" ? "good" : c.result === "LOSS" ? "bad" : "" },
+      { node: [{ WIN: "Win", LOSS: "Loss", TIE: "Tie" }[c.result] || c.result, c.close ? tag("close", "warn") : null], cls: c.result === "WIN" ? "good" : c.result === "LOSS" ? "bad" : "" },
     ],
   }));
   const score = `${r.score.wins}-${r.score.losses}-${r.score.ties}`;
@@ -501,37 +500,58 @@ function tryPickup(pid) {
   }
 }
 
-const ACTION_TAGS = {
-  lineup: ["Lineup", "bad"],
-  check: ["Check", "warn"],
-  pickup: ["Pickup", "good"],
-  setup: ["Next week", "good"],
-  opponent: ["Opponent", ""],
-  focus: ["Focus", ""],
-};
+const TODO_GROUPS = [
+  ["lineup", "Before the games"],
+  ["pickup", "Pickups this week"],
+  ["setup", "For next week"],
+  ["opponent", "Opponent"],
+];
+const TODO_GROUP_OF = { lineup: "lineup", check: "lineup", pickup: "pickup", setup: "setup", opponent: "opponent" };
 
-function renderActions(v) {
+function dashes(record) {
+  return String(record || "").replace(/-/g, "–");
+}
+
+function renderToday(v) {
   const a = v.actions;
-  if (!a) return null;
-  const status = a.lineup_ok ? "Lineup set" : "Lineup needs changes";
-  const items = a.items.map((item) => {
-    const [label, cls] = ACTION_TAGS[item.kind] || [item.kind, ""];
-    const text = item.player_id ? textWithLink(item.text, item.player_id) : item.text;
-    return h("li", { class: "todo-" + item.kind },
-      tag(label, cls),
-      h("span", { class: "todo-text" }, text, item.why ? h("small", { class: "muted" }, item.why) : null),
-      item.when ? h("span", { class: "todo-when" }, item.when) : null);
-  });
-  return h("section", { class: "panel wide todo" },
-    h("h2", {}, "What to do now"),
-    stats(
-      stat(a.is_today ? "Tonight" : a.day || "Next games", status, a.lineup_ok ? "good" : "bad"),
-      a.lock ? stat("First tip-off", a.lock) : null,
-      a.win_chance !== null && a.win_chance !== undefined ? stat("Win chance", percent(a.win_chance)) : null,
-      a.projected_record ? stat("Projected", a.projected_record) : null
-    ),
-    items.length ? h("ul", { class: "plain todo-list" }, items) : h("p", { class: "good" }, "Nothing to do.")
-  );
+  const mu = v.matchup;
+  if (!a && !mu) return null;
+  const top = [];
+  const todo = [];
+  if (mu) {
+    const p = mu.outlook.p_win_matchup;
+    const [word, cls, rest] = p >= 0.6 ? ["Ahead", "who-me", " of "] : p <= 0.4 ? ["Behind", "who-opp", " "] : ["Level", "", " with "];
+    const daysLeft = v.schedule.days.length;
+    top.push(
+      h("h2", { class: "verdict" }, h("span", { class: cls || null }, word), rest, mu.opp.name),
+      h("p", { class: "verdict-line" },
+        "Win chance ", h("b", {}, percent(p)), ", projected ", h("b", {}, dashes(mu.projected_record)), " in categories",
+        daysLeft ? [", ", h("b", {}, `${daysLeft} day${daysLeft === 1 ? "" : "s"}`), " left."] : ", last day.")
+    );
+  }
+  if (a) {
+    const when = a.is_today ? "tonight" : a.day || "the next games";
+    const lock = a.lock ? `, first game ${a.lock}` : "";
+    top.push(h("p", { class: "lineup-line " + (a.lineup_ok ? "ok" : "fix") },
+      a.lineup_ok ? `Lineup set for ${when}${lock}.` : `Lineup needs changes for ${when}${lock ? " before " + a.lock : ""}.`));
+    const focus = a.items.find((i) => i.kind === "focus");
+    if (focus) top.push(h("p", { class: "verdict-line" }, focus.text.replace(/^This week: /, "Focus this week: ") + "."));
+    const groups = TODO_GROUPS.map(([key, title]) => {
+      const items = a.items.filter((i) => TODO_GROUP_OF[i.kind] === key);
+      if (!items.length) return null;
+      const plan = key === "pickup" && a.plan
+        ? h("p", { class: "todo-plan" }, `The plan uses ${a.plan.steps} acquisition${a.plan.steps === 1 ? "" : "s"} and takes your win chance from ${percent(a.plan.before)} to `, h("b", {}, percent(a.plan.after)), ".")
+        : null;
+      return [h("h3", { class: "todo-head" }, title), plan, h("ul", { class: "plain todo-list" }, items.map((item) =>
+        h("li", { class: "todo-" + item.kind },
+          h("span", { class: "todo-text" }, item.player_id ? textWithLink(item.text, item.player_id) : item.text, item.why ? h("small", {}, item.why) : null),
+          item.when ? h("span", { class: "todo-when" }, item.when) : null)))];
+    }).filter(Boolean);
+    todo.push(groups.length ? groups : h("p", { class: "todo-head" }, "Nothing to do before the games."));
+  }
+  const board = renderBoard(v);
+  return h("section", { class: "today" + (board ? "" : " no-board"), "aria-label": "Today" },
+    h("div", { class: "today-verdict" }, top), board, h("div", { class: "today-todo" }, todo));
 }
 
 // Turns the first occurrence of the player's name in a line into his link.
@@ -1728,15 +1748,28 @@ function renderTabs(counts) {
 
 function renderMasthead(view) {
   const m = view.meta;
-  const date = new Date(m.date + "T12:00:00");
-  $("league-name").textContent = m.league;
-  $("dateline").textContent = [
-    date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
-    `Snapshot ${m.fetched_at.slice(11)}`,
-    m.compared_with ? `vs ${m.compared_with}` : "first snapshot",
-  ].join(" · ");
   const me = view.my_team;
-  $("subtitle").textContent = me ? `${me.name} · season ${m.season_label} · ${me.record}` : "Your team was not found: set it under Setup.";
+  $("league-name").textContent = `${m.league}, ${me ? me.record : "season " + m.season_label}`;
+  $("subtitle").textContent = me ? me.name : "Your team wasn't found: set it under Setup.";
+  document.title = me ? `${me.name}: Fantasy Daily` : "Fantasy Daily";
+}
+
+// Secondary panels fold away under "More", each remembered open or shut.
+function foldPanel(node) {
+  if (!node || node.tagName !== "SECTION") return node;
+  const title = node.querySelector(":scope > h2");
+  if (!title) return node;
+  const key = "fold:" + title.textContent.replace(/:.*$/, "");
+  const details = h("details", { class: "panel wide fold" });
+  if (recall(key) === "1") details.open = true;
+  details.append(h("summary", {}, title), ...node.childNodes);
+  details.addEventListener("toggle", () => remember(key, details.open ? "1" : "0"));
+  return details;
+}
+
+function withMore(open, folded) {
+  const rest = folded.filter(Boolean);
+  return [...open, rest.length ? h("p", { class: "more-head" }, "More") : null, ...rest.map(foldPanel)];
 }
 
 function render(view, demo) {
@@ -1759,11 +1792,19 @@ function render(view, demo) {
   const fixes = view.actions ? view.actions.todo_count : c ? c.swaps.length + c.bench.length + c.ir.length : 0;
   // Some panels are absent (no matchup, no season totals yet): skip them.
   const sections = {
-    today: [renderActions(view), earlyInWeek(view) ? renderRecap(view) : null, renderScoreboard(view), renderLineup(view), renderChanges(view), renderAlerts(view), renderAcquisitions(view), renderPickups(view)],
-    matchup: [renderMatchup(view), renderTrend(view), renderByDay(view), renderRecap(view), renderTargets(view), renderWhatIf(view), renderGameCounts(view), renderWeekGrid(view), renderStrategy(view), renderAccuracy(view), renderBacktest(), renderSchedule(view), renderStreamPlan(view), renderSimulator(view), renderNextSetup(view), renderNextMatchup(view)],
+    today: withMore(
+      [renderToday(view), earlyInWeek(view) ? renderRecap(view) : null, renderLineup(view), renderChanges(view)],
+      [renderAlerts(view), renderAcquisitions(view), renderPickups(view)]),
+    matchup: withMore(
+      [renderMatchup(view), renderTargets(view), renderWeekGrid(view), renderStreamPlan(view), renderNextSetup(view)],
+      [renderTrend(view), renderByDay(view), renderRecap(view), renderWhatIf(view), renderGameCounts(view), renderStrategy(view), renderSchedule(view), renderSimulator(view), renderNextMatchup(view), renderAccuracy(view), renderBacktest()]),
     roster: [renderMyRoster(view), renderAdvanced(view)],
-    wire: [renderPickups(view), renderHot(view), renderFreeAgents(view), renderTransactions(view), renderPopular(view)],
-    league: [renderStandings(view), renderSeason(view), renderSeasonOutlook(view), renderPunt(view), renderHabits(view), renderStrength(view), renderTrade(view), renderTeams(view)],
+    wire: withMore(
+      [renderPickups(view), renderHot(view), renderFreeAgents(view)],
+      [renderTransactions(view), renderPopular(view)]),
+    league: withMore(
+      [renderStandings(view), renderTrade(view)],
+      [renderSeason(view), renderSeasonOutlook(view), renderPunt(view), renderHabits(view), renderStrength(view), renderTeams(view)]),
     rankings: [renderRankings(view)],
     report: [renderProjectSetup(view), renderAsk(), renderReport()],
     setup: NO_SERVER ? [] : [renderSettings()],
@@ -1976,7 +2017,7 @@ function updateFreshness() {
   const at = currentView && currentView.meta.fetched_at_iso;
   if (!el || !at) return;
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
-  el.textContent = "· updated " + (minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 48 * 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min ago` : `${Math.floor(minutes / 1440)} days ago`);
+  el.textContent = "updated " + (minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 48 * 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min ago` : `${Math.floor(minutes / 1440)} days ago`);
   el.classList.toggle("stale", minutes > 180);
 }
 setInterval(updateFreshness, 60 * 1000);
@@ -2043,7 +2084,7 @@ function setupFinder() {
 setupFinder();
 
 // Theme: follow the device, or light or dark by choice.
-const THEMES = [["", "Auto"], ["light", "Light"], ["dark", "Dark"]];
+const THEMES = [["", "Theme: auto"], ["light", "Theme: light"], ["dark", "Theme: dark"]];
 function applyTheme(key) {
   if (key) document.documentElement.dataset.theme = key;
   else delete document.documentElement.dataset.theme;
@@ -2056,5 +2097,13 @@ $("theme").addEventListener("click", () => {
   applyTheme(next);
 });
 applyTheme(recall("theme") || "");
+
+// The menu closes after an action in it, and on a click elsewhere.
+const menu = $("menu");
+if (menu) {
+  menu.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { if (b.id !== "theme") menu.open = false; }));
+  document.addEventListener("click", (e) => { if (menu.open && !e.target.closest("#menu")) menu.open = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
+}
 
 loadState().catch((err) => setStatus("Could not load the dashboard: " + err, "error"));

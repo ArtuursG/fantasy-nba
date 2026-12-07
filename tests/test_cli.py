@@ -135,7 +135,7 @@ def test_export_writes_a_static_dashboard(env):
     assert payload["report"]["full"].startswith("# DAILY FANTASY REPORT")
     assert "backtest" in payload  # None until a stored week has finished
     assert payload["view"]["meta"]["my_team"]
-    assert (out / "static" / "fonts" / "big-shoulders-latin.woff2").exists()
+    assert (out / "static" / "fonts" / "atkinson-next-latin.woff2").exists()
     assert not (out / "static" / "index.html").exists()
     assert (out / "sw.js").exists() and (out / "static" / "manifest.webmanifest").exists()
     assert (

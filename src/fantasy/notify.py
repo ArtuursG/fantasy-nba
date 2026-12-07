@@ -88,6 +88,12 @@ def alert_text(view: dict, always: bool = False) -> str | None:
     # The pickups the streaming plan wants next: the phone is where they get made.
     pickups = [i for i in (view.get("actions") or {}).get("items", []) if i["kind"] == "pickup"]
     lines += [f"{i['when']}: {i['text']} ({i['why']})" for i in pickups]
+    plan = (view.get("actions") or {}).get("plan")
+    if pickups and plan:
+        lines.append(
+            f"The plan of {plan['steps']} takes the win chance "
+            f"{plan['before'] * 100:.0f}% -> {plan['after'] * 100:.0f}%."
+        )
     # And, in a week's last days, the ones that set up the next matchup.
     setup = [i for i in (view.get("actions") or {}).get("items", []) if i["kind"] == "setup"]
     lines += [f"Next week: {i['text']} ({i['why']})" for i in setup]
