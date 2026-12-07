@@ -1,8 +1,10 @@
 // Offline copy of the hosted dashboard. Network first for everything, so a
 // new export or new code shows up at once; the cache answers only offline.
+// "Network" means asking the server again: GitHub Pages lets a browser keep
+// a file for ten minutes, which would otherwise hide a new deploy.
 // Data read from the repository's data branch is saved by the page itself.
 // Fonts and icons never change, so they come from the cache first.
-const CACHE = "fantasy-daily-v2";
+const CACHE = "fantasy-daily-v3";
 const DATA_CACHE = "fantasy-daily-data"; // the page's own, kept
 const CORE = [
   "./",
@@ -48,8 +50,12 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+  // A page load can't be copied with new options; ask for its address instead.
+  const fresh = request.mode === "navigate"
+    ? new Request(request.url, { cache: "no-cache", credentials: "same-origin" })
+    : new Request(request, { cache: "no-cache" });
   event.respondWith(
-    fetch(request)
+    fetch(fresh)
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
