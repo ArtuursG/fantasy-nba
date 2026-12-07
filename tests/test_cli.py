@@ -5,12 +5,14 @@ from pathlib import Path
 import pytest
 
 from fantasy.cli import main
-from fantasy.config import ConfigError, default_season, load_config, normalise_swid
+from fantasy.config import SETTINGS_KEYS, ConfigError, default_season, load_config, normalise_swid
 
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    for key in ("ESPN_LEAGUE_ID", "ESPN_SEASON", "ESPN_S2", "ESPN_SWID", "FANTASY_TEAM"):
+    # Every setting the dashboard can write: another test's saved settings
+    # stay in this process's environment.
+    for key in SETTINGS_KEYS:
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("FANTASY_DATA_DIR", str(tmp_path))
     monkeypatch.chdir(tmp_path)  # keep any real .dev.vars out of the way
