@@ -38,6 +38,7 @@ def build_actions(view: dict) -> dict:
             items.append(_item("check", f"Check {w} before lock", "injury report", lock))
 
     plan = view.get("stream_plan")
+    plan_summary = None
     if plan and plan["steps"]:
         before, after = plan["base"], plan["final"]
         worth_it = (
@@ -47,16 +48,20 @@ def build_actions(view: dict) -> dict:
         # Every pickup due first, not only the best one: a plan of three
         # works as a plan, and unused acquisitions are gone after the week.
         due = [s for s in plan["steps"] if s.get("next", True)] if worth_it else []
+        if due:
+            # What the whole plan does, said once rather than on every pickup.
+            plan_summary = {
+                "steps": len(plan["steps"]),
+                "before": before["p_win_matchup"],
+                "after": after["p_win_matchup"],
+            }
         for step in due:
             verb = "Claim" if step["waiver"] else "Add"
             items.append(
                 _item(
                     "pickup",
                     f"{verb} {step['add']} ({step['add_team']}), drop {step['drop']}",
-                    f"+{step['gain']:.1f} expected categories; the plan of "
-                    f"{len(plan['steps'])} takes the win chance "
-                    f"{before['p_win_matchup'] * 100:.0f}% → "
-                    f"{after['p_win_matchup'] * 100:.0f}%",
+                    f"+{step['gain']:.1f} expected categories",
                     step["day"],
                     player_id=step["add_id"],
                 )
@@ -85,11 +90,11 @@ def build_actions(view: dict) -> dict:
         items.append(
             _item(
                 "opponent",
-                f"Opponent likely streams ~{streaming['expected_adds']:.1f} more player(s), "
-                f"about {streaming['games']:.0f} extra games",
-                f"{streaming['acquisitions_left']} acquisitions left, "
-                f"{streaming['weekly_rate']:.1f} per week ({streaming['basis']}); "
-                "already in the win chance",
+                f"Expect about {streaming['expected_adds']:.0f} more pickups from them, "
+                f"around {streaming['games']:.0f} extra games",
+                f"They have {streaming['acquisitions_left']} acquisitions left and use "
+                f"{streaming['weekly_rate']:.1f} a week ({streaming['basis']}). The win chance "
+                "already counts them.",
                 None,
             )
         )
@@ -102,8 +107,8 @@ def build_actions(view: dict) -> dict:
                 items.append(
                     _item(
                         "opponent",
-                        f"Opponent added {add['name']} ({add['positions']}, {add['pro_team']})",
-                        f"{add['games_left']} games left this matchup"
+                        f"They added {add['name']} ({add['positions']}, {add['pro_team']})",
+                        f"{add['games_left']} games left this week"
                         if add["games_left"] is not None
                         else None,
                         None,
@@ -132,6 +137,7 @@ def build_actions(view: dict) -> dict:
         "win_chance": matchup.get("outlook", {}).get("p_win_matchup"),
         "projected_record": matchup.get("projected_record"),
         "todo_count": len(todo),
+        "plan": plan_summary,
         "items": items,
     }
 

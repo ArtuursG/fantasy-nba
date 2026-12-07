@@ -911,6 +911,13 @@ class Report:
             self.add(f"- [{labels.get(item['kind'], item['kind'].upper())}] {item['text']}{tail}")
         if not actions["items"]:
             self.add("- Nothing to do.")
+        plan = actions.get("plan")
+        if plan:
+            self.add(
+                "",
+                f"The streaming plan of {plan['steps']} pickup(s) takes the win chance "
+                f"{plan['before'] * 100:.0f}% -> {plan['after'] * 100:.0f}%.",
+            )
 
     def pickups(self) -> None:
         self.section("WHAT OTHER TEAMS PICKED UP (LAST 7 DAYS)")
