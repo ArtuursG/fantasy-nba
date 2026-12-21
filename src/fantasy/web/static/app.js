@@ -216,6 +216,11 @@ function renderMatchup(v) {
     `This week against ${mu.opp.name}`,
     false,
     table(heads, rows),
+    mu.simulation ? h("div", {},
+      h("h3", {}, "Monte Carlo · " + mu.simulation.trials.toLocaleString() + " trials"),
+      stats(stat("Win", percent(mu.simulation.p_win)), stat("Tie", percent(mu.simulation.p_tie)),
+        stat("Independent model", percent(mu.outlook.p_win_matchup))),
+      h("p", { class: "note" }, `Past box scores inform category correlations for ${mu.simulation.sampled_starts} of ${mu.simulation.starts} projected starts. Other variation is independent. This comparison does not change planner odds.`)) : null,
     mu.attempts_estimated ? h("p", { class: "note" }, "FGA/FTA so far are estimated from lineups (ESPN's matchup data has only the percentages).") : null
   );
 }
@@ -845,15 +850,30 @@ function renderSimulator(v) {
 }
 
 function renderStreamPlan(v) {
-  const plan = v.stream_plan;
-  if (!plan) return null;
-  const pctText = (x) => Math.round(x * 100) + "%";
-  if (!plan.steps.length) {
-    return card("Streaming plan", false, h("p", { class: "muted" }, plan.acquisitions_left ? "No pickup adds enough to be worth an acquisition right now." : "No acquisitions left this matchup."));
+  if (!v.stream_plan) return null;
+  if (!v.win_plan || !v.stream_plan.acquisitions_left) {
+    return card("Streaming plan", true, streamBody(v.stream_plan));
   }
-  return card(
-    "Streaming plan",
-    true,
+  const select = h("select", { "aria-label": "Streaming objective" },
+    h("option", { value: "cats" }, "Expected categories"),
+    h("option", { value: "win" }, "Matchup win chance"));
+  const body = h("div", {});
+  const show = () => {
+    const plan = select.value === "win" ? v.win_plan : v.stream_plan;
+    body.replaceChildren(streamBody(plan));
+  };
+  select.addEventListener("change", show);
+  show();
+  return card("Streaming plan", true, h("label", {}, "Optimize for ", select),
+    h("p", { class: "note" }, "This choice applies to this panel only. Reports and reminders use expected categories."), body);
+}
+
+function streamBody(plan) {
+  const pctText = (x) => (x * 100).toFixed(1) + "%";
+  if (!plan.steps.length) {
+    return h("p", { class: "muted" }, plan.acquisitions_left ? "No pickup adds enough to be worth an acquisition right now." : "No acquisitions left this matchup.");
+  }
+  return h("div", {},
     stats(
       stat("Expected categories", `${plan.base.expected_wins.toFixed(1)} → ${plan.final.expected_wins.toFixed(1)}`),
       stat("Matchup win chance", `${pctText(plan.base.p_win_matchup)} → ${pctText(plan.final.p_win_matchup)}`, "good"),
@@ -862,7 +882,7 @@ function renderStreamPlan(v) {
     ),
     h("ol", { class: "steps" }, plan.steps.map((s) => h("li", {},
       h("strong", {}, s.day), ` · ${s.waiver ? "claim" : "add"} ${s.add} (${s.add_team}), drop ${s.drop}${s.drop_is_streamer ? " (streamer)" : ""}`,
-      h("div", { class: "muted" }, `${signed(s.gain, 2)} expected cats · usable games ${s.usable_games_added >= 0 ? "+" : ""}${s.usable_games_added}`)))),
+      h("div", { class: "muted" }, `${signed(s.gain, 2)} expected cats · win chance ${pctText(s.p_win_after)} · usable games ${s.usable_games_added >= 0 ? "+" : ""}${s.usable_games_added}`)))),
     table(["Cat", "Now", "With plan"], plan.categories.map((c) => ({ cells: [c.cat, pctText(c.before), { node: pctText(c.after), cls: c.after > c.before + 0.02 ? "good" : c.after < c.before - 0.02 ? "bad" : "" }] }))),
     h("p", { class: "note" }, `Only the weakest players are dropped (${plan.droppable.join(", ")}) or streamers the plan added. Re-check daily.`)
   );
@@ -1064,6 +1084,14 @@ function renderAccuracy(v) {
     "Forecast accuracy",
     false,
     h("p", {}, `${a.forecasts} category forecasts over ${a.matchups} finished matchup(s). Brier ${b(a.brier)} (0 perfect, 0.25 coin flip); first forecast of each week ${b(a.brier_first)}.`),
+    a.weekly?.length ? [
+      h("h3", {}, "First forecast by week"),
+      table(["Week", "As of", "Win chance", "Result", "Category Brier"], a.weekly.map((w) => ({
+        cells: [w.period, w.date, w.p_win == null ? "–" : percent(w.p_win),
+          { node: w.result || "–", cls: w.result === "WIN" ? "good" : w.result === "LOSS" ? "bad" : "" }, b(w.brier)]
+      }))),
+      h("p", { class: "note" }, "One opening snapshot per finished week. Lower Brier scores are better.")
+    ] : null,
     a.likely_correct !== null ? h("p", {}, `Likely calls that came true: ${Math.round(a.likely_correct * 100)}% of ${a.likely_calls}.`) : null,
     a.calibration.length ? table(["Confidence", "Forecasts", "Expected", "Came true"], a.calibration.map((c) => ({ cells: [c.range, c.forecasts, Math.round(c.expected * 100) + "%", Math.round(c.actual * 100) + "%"] }))) : null
   );

@@ -34,12 +34,26 @@ def forecast_accuracy(
     matchups = [(p, o) for _, _, cat, p, o in scored if cat == "*"]
     first_seen: dict[int, str] = {}
     for fetched_at, period, *_ in scored:
-        first_seen.setdefault(period, fetched_at)
+        first_seen[period] = min(first_seen.get(period, fetched_at), fetched_at)
     first = [
         (p, o)
         for fetched_at, period, cat, p, o in scored
         if cat != "*" and fetched_at == first_seen[period]
     ]
+
+    weekly = []
+    for period, stamp in sorted(first_seen.items(), reverse=True):
+        opening = {cat: (p, o) for t, week, cat, p, o in scored if week == period and t == stamp}
+        chance, _ = opening.pop("*", (None, None))
+        weekly.append(
+            {
+                "period": period,
+                "date": stamp[:10],
+                "p_win": chance,
+                "result": results.get((period, "*")),
+                "brier": _brier(list(opening.values())),
+            }
+        )
 
     calibration = []
     for low, high in BUCKETS:
@@ -62,6 +76,7 @@ def forecast_accuracy(
     return {
         "matchups": len({period for _, period, *_ in scored}),
         "forecasts": len(categories),
+        "weekly": weekly,
         "brier": _brier(categories),
         "brier_first": _brier(first),
         "brier_matchup": _brier(matchups),

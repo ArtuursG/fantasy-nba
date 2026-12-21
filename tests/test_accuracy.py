@@ -55,3 +55,19 @@ def test_win_chance_trend_follows_the_current_matchup():
     assert trend["points"][1]["expected"] == 0.7 and trend["points"][0]["label"] == "Tue 08:00"
     assert trend["moves"][0]["text"] == "+X"
     assert win_chance_trend(forecasts, 3, UTC) is None
+
+
+def test_weekly_accuracy_uses_first_snapshot_once():
+    forecasts = [
+        ("t2", 4, "PTS", 1),
+        ("t1", 4, "PTS", 0.6),
+        ("t1", 4, "*", 0.7),
+        ("t3", 5, "PTS", 0.9),
+    ]
+    results = {(4, "PTS"): "WIN", (4, "*"): "TIE", (5, "PTS"): "LOSS"}
+    weeks = forecast_accuracy(forecasts, results)["weekly"]
+    assert [w["period"] for w in weeks] == [5, 4]
+    assert weeks[0]["p_win"] is None
+    assert weeks[1]["result"] == "TIE"
+    assert weeks[1]["p_win"] == 0.7
+    assert weeks[1]["brier"] == pytest.approx(0.16)
