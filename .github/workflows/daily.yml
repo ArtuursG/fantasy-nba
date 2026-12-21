@@ -45,16 +45,7 @@ jobs:
       # ever drops the cache.
       - name: Fall back to the history copy on the data branch
         if: ${{ !github.event.repository.private }}
-        run: |
-          if [ ! -f data/fantasy.db ]; then
-            mkdir -p data
-            if curl -fsSL -o data/fantasy.db \
-              "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/history.db"; then
-              echo "History restored from the data branch."
-            else
-              rm -f data/fantasy.db
-            fi
-          fi
+        run: python3 scripts/restore_history.py
       # --locked: exactly the versions in uv.lock, or the run fails. This job
       # holds the ESPN cookies and the Telegram token.
       - run: uv sync --no-dev --locked
@@ -63,7 +54,6 @@ jobs:
           uv run fantasy daily --out reports/full.md --notify
           uv run fantasy report --compact --out reports/compact.md
       - name: Save snapshot history
-        if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data

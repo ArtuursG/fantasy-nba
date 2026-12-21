@@ -543,3 +543,79 @@ def test_trade_ideas_improve_me_without_hurting_the_partner(ctx, today, monkeypa
         assert len(t["get"]) == 1 and 1 <= len(t["give"]) <= 2
     partners = [t["partner_id"] for t in ideas]
     assert all(partners.count(p) <= 2 for p in partners)
+
+
+@pytest.mark.parametrize("tight_limit", [False, True])
+def test_streaming_plan_in_execution_order(today, tight_limit):
+    from copy import deepcopy
+
+    from fantasy.analysis.matchup import project_side, sides_for
+    from fantasy.analysis.planner import plan_streams
+    from fantasy.espn.constants import C_SLOT
+
+    snap = deepcopy(today)
+    if tight_limit:
+        # The demo optimizer picks Sunday's center before Friday's.
+        snap.league.c_limit = 3
+        for pid in (4006956, 4004810):
+            player = snap.players[pid]
+            player.eligible_slots = [*player.eligible_slots, C_SLOT]
+
+    ctx = Context.build(snap)
+    me = ctx.my_team
+    a, b = sides_for(ctx, me.id)
+    mine = project_side(ctx, me, a)
+    theirs = project_side(ctx, snap.team(ctx.opponent_id(me.id)), b)
+    plan = plan_streams(ctx, mine, theirs, snap.free_agent_ids, 5)
+    roster = {spot.player_id for spot in me.roster}
+    expected = plan["base"]["expected_wins"]
+    assert plan["steps"]
+    for step in plan["steps"]:
+        roster.remove(step["drop_id"])
+        roster.add(step["add_id"])
+        centers = sum(C_SLOT in snap.players[pid].eligible_slots for pid in roster)
+        assert centers <= snap.league.c_limit
+        expected += step["gain"]
+        assert step["expected_after"] == pytest.approx(expected)
+    assert expected == pytest.approx(plan["final"]["expected_wins"])
+    assert plan["steps"][-1]["p_win_after"] == pytest.approx(plan["final"]["p_win_matchup"])
+
+
+def test_matchup_simulation_and_win_objective(view):
+    sim = view["matchup"]["simulation"]
+    assert 0 < sim["sampled_starts"] <= sim["starts"]
+    assert 0 <= sim["p_win"] <= 1 - sim["p_tie"]
+    plan = view["win_plan"]
+    assert plan["objective"] == "p_win_matchup"
+    assert plan["final"]["p_win_matchup"] >= view["stream_plan"]["final"]["p_win_matchup"]
+    assert plan["final"]["p_win_matchup"] >= plan["base"]["p_win_matchup"]
+
+
+def test_simulation_settled_categories(ctx):
+    from fantasy.analysis.montecarlo import simulate_matchup
+
+    side = SideProjection(ctx.my_team, None, [])
+    rows = [{"edge": edge, "sd": 0} for edge in (1, -1, 0)]
+    result = simulate_matchup(ctx, side, side, rows, 100)
+    assert result["p_tie"] == 1
+    assert result["p_win"] == 0
+
+
+def test_simulation_resamples_correlated_categories_together(ctx):
+    from copy import deepcopy
+    from types import SimpleNamespace
+
+    from fantasy.analysis.montecarlo import simulate_matchup
+
+    ctx = deepcopy(ctx)
+    pid = ctx.my_team.roster[0].player_id
+    ctx.snap.players[pid].games = [
+        Game(sp=i, line=StatLine(gp=1, pts=i * 3, tpm=i)) for i in range(1, 6)
+    ]
+    mine = SideProjection(ctx.my_team, None, [SimpleNamespace(started=[pid])])
+    theirs = SideProjection(ctx.my_team, None, [])
+    rows = [{"cat": cat, "edge": 0, "sd": 1, "me": 0} for cat in ("PTS", "3PM")]
+    result = simulate_matchup(ctx, mine, theirs, rows)
+    # Independent categories would have a 25% chance of winning both.
+    assert result["p_win"] > 0.33
+    assert result == simulate_matchup(ctx, mine, theirs, rows)

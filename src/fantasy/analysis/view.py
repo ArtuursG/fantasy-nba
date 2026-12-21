@@ -27,6 +27,7 @@ from fantasy.analysis.matchup import (
     sides_for,
     team_strength,
 )
+from fantasy.analysis.montecarlo import simulate_matchup
 from fantasy.analysis.nextweek import next_week_setup
 from fantasy.analysis.planner import plan_streams
 from fantasy.analysis.punt import punt_analysis
@@ -468,6 +469,7 @@ def build_view(
     matchup = None
     moves = None
     whatif = None
+    win_plan = None
     stream_plan = None
     strategy = None
     candidates = [r["player_id"] for r in fa_ranked if r["games_remaining"] > 0]
@@ -492,11 +494,17 @@ def build_view(
         theirs = project_side(ctx, snap.team(opp_id), opp_side)  # type: ignore[arg-type]
         opp_streaming = add_streaming(theirs)
         matchup = analyze_matchup(ctx, mine, theirs)
+        matchup["simulation"] = simulate_matchup(ctx, mine, theirs, matchup["projected"])
         matchup["opp_streaming"] = opp_streaming.to_dict() if opp_streaming else None
         acquisitions_left = _acquisitions(ctx, me)["remaining"]
         moves = simulate_moves(ctx, mine, theirs, candidates, acquisitions_left)
         whatif = what_if(ctx, mine, theirs, candidates)
         stream_plan = plan_streams(ctx, mine, theirs, candidates, acquisitions_left)
+        win_plan = plan_streams(
+            ctx, mine, theirs, candidates, acquisitions_left, objective="p_win_matchup"
+        )
+        if stream_plan["final"]["p_win_matchup"] > win_plan["final"]["p_win_matchup"]:
+            win_plan = {**stream_plan, "objective": "p_win_matchup"}
         strategy = category_strategy(ctx, matchup["projected"], candidates)
 
     teams = []
@@ -606,6 +614,7 @@ def build_view(
         "matchup": matchup,
         "moves": moves,
         "stream_plan": stream_plan,
+        "win_plan": win_plan,
         "strategy": strategy,
         "next_matchup": next_matchup(ctx, strength),
         "next_setup": next_week_setup(

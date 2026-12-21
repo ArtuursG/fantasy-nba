@@ -52,6 +52,27 @@ league instead.
   model, run it, and see whether the forecasts of the weeks already played
   got better.
 
+## Reading the Matchup tab
+
+- **Streaming plan** compares two greedy paths when possible. The second
+  starts with the runner-up pickup and searches the top 15 opening candidates.
+  It checks the center limit after each move and reports gains in date order.
+  Switch between expected categories and matchup win chance. Search thresholds
+  are 0.03 categories and 0.5 percentage points respectively. Reports and
+  reminders keep the categories plan.
+- **Monte Carlo** compares the usual independent odds with 2,000 repeatable
+  trials. Each projected start with at least three past games draws a whole
+  box score centered on that player's history. Those deviations supply up to
+  80% of margin variance, scaled by coverage. Independent noise fills the
+  balance. Both estimates use the same projected margins and spreads.
+- **Forecast accuracy** shows each finished week's first recorded win chance,
+  outcome and category Brier score. Lower scores are better.
+
+On a public deployment with a missing cache, the daily job checks the data
+branch and validates its SQLite backup before replacing the local file.
+A failed lookup, download or validation stops publication. Only a successful
+lookup with no data branch permits a fresh start.
+
 ## Development
 
 ```
